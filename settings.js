@@ -35,7 +35,7 @@
       return h('div', { class: 'person-card', style: { borderLeftColor: p.color } },
         h('div', { class: 'row gap' }, color, name), email, t.el,
         h('div', { class: 'hint' }, p.id === me ? `You'll get an email when ${other.name} adds, changes or deletes an event.` : `${p.name} gets an email when you add, change or delete an event, and your nudges.`));
-    }), h('button', { class: 'btn small ghost', onclick: () => { s.people.push({ name: 'New member', color: '#7c3aed', user: false }); drawPeople(); } }, '+ Add family member (calendar only)'));
+    }), h('button', { class: 'btn small ghost', onclick: () => { s.people.push({ name: 'New member', color: '#8C5A3C', user: false }); drawPeople(); } }, '+ Add family member (calendar only)'));
     drawPeople();
     const evName = h('input', { class: 'input', value: s.everyone.name, maxlength: 30, oninput: e => { s.everyone.name = e.target.value; } });
     const evColor = h('input', { type: 'color', class: 'color', value: s.everyone.color, oninput: e => { s.everyone.color = e.target.value; } });
@@ -84,7 +84,7 @@
     fill(root,
       h('div', { class: 'page-head' }, h('button', { class: 'link', onclick: () => App.show(App.LS.get('al_tab') || 'calendar') }, '‹ Back'), h('h2', null, 'Settings')),
       h('section', { class: 'card' }, h('h3', null, 'This phone'),
-        h('p', null, 'Signed in as ', h('b', { style: { color: mine.color } }, mine.name), '.'),
+        h('p', null, 'Signed in as ', h('b', null, h('span', { class: 'dot', style: { background: mine.color, marginRight: '6px' } }), mine.name), '.'),
         h('div', { class: 'row gap wrap' },
           h('button', { class: 'btn small', onclick: () => { App.LS.del('al_me'); App.boot(); } }, 'Switch person'),
           h('button', { class: 'btn small danger ghost', onclick: () => App.confirm('Sign out of this phone? You will need the household password to sign back in.', 'Sign out', true).then(ok => ok && App.signOut()) }, 'Sign out'))),

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const App = window.App = window.App || {};
-  App.version = '20261207';
+  App.version = '20261207b';
   App.tabs = [];
   App.state = { settings: null, me: null, today: null };
 
@@ -147,6 +147,13 @@
     return cur.value;
   };
   App.fmtNum = n => Number(n).toLocaleString('en-US');
+  /** Readable text color (deep green or cream) on top of a person's color. */
+  App.textOn = hex => {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '#F4EFE1';
+    const n = parseInt(m[1], 16), lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    const L = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+    return L > 0.28 ? '#102E2D' : '#F4EFE1';
+  };
 
   /* ---------- photos ---------- */
   App.resizePhoto = function (file, max) {
@@ -268,7 +275,7 @@
   function buildShell() {
     const s = App.state.settings, me = App.person(App.state.me);
     document.title = s.appName;
-    $('app-name').textContent = s.appName;
+    $('app-title').textContent = s.appName;
     const chip = $('who-chip');
     App.fill(chip, h('span', { class: 'dot', style: { background: me.color } }), me.name);
     chip.hidden = false; $('gear').hidden = false;

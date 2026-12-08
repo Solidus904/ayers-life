@@ -223,7 +223,7 @@
     let forVal = e.for;
     const forBtns = h('div', { class: 'chips' });
     const drawFor = () => fill(forBtns, App.people().map(p => p.id).concat(['all']).map(id =>
-      h('button', { type: 'button', class: 'chip' + (forVal === id ? ' on' : ''), style: forVal === id ? { background: App.colorOf(id), borderColor: App.colorOf(id) } : { borderColor: App.colorOf(id) }, onclick: () => { forVal = id; drawFor(); } }, App.nameOf(id))));
+      h('button', { type: 'button', class: 'chip' + (forVal === id ? ' on' : ''), style: forVal === id ? { background: App.colorOf(id), borderColor: App.colorOf(id), color: App.textOn(App.colorOf(id)) } : { borderColor: App.colorOf(id) }, onclick: () => { forVal = id; drawFor(); } }, App.nameOf(id))));
     drawFor();
     const allDay = h('input', { type: 'checkbox', checked: e.allDay });
     const date = h('input', { type: 'date', class: 'input', value: e.date });
