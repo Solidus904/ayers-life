@@ -70,7 +70,74 @@
   /* ---------- rendering ---------- */
   function render() {
     if (!root || !st.loaded) return;
-    fill(root, checkIn(), scorecard(), history(), recent());
+    fill(root, rotationCard(), checkIn(), scorecard(), history(), recent());
+  }
+
+  /* ---------- workout rotation ----------
+   * The next workout is the one after the last workout you finished or skipped. Missing a day changes nothing,
+   * so a missed leg day is still leg day tomorrow. "Rest day" skips it and moves on to the next one. */
+  const rotationOf = p => ((App.state.settings.fitness.rotation || {})[p]) || [];
+  function rotationState(p, date) {
+    const list = rotationOf(p);
+    if (!list.length) return null;
+    const acts = st.entries.filter(x => x.person === p && x.rot && x.date < date).sort((a, b) => a.date < b.date ? -1 : 1);
+    const last = acts[acts.length - 1];
+    let i = 0;
+    if (last) { const j = list.findIndex(w => w.id === last.rot.id); i = j < 0 ? 0 : (j + 1) % list.length; }
+    const todayEntry = entry(date, p);
+    const acted = todayEntry && todayEntry.rot ? todayEntry.rot : null;
+    let next = null;
+    if (acted) { const j = list.findIndex(w => w.id === acted.id); next = list[(j < 0 ? i : j + 1) % list.length]; }
+    const carried = last ? D.diff(last.date, date) - 1 : 0;
+    return { list, cur: list[i], index: i, acted, next, carried, lastDate: last ? last.date : null };
+  }
+  App.fitnessNext = (p, date) => { const r = rotationState(p, date || D.today()); return r ? (r.acted ? r.next : r.cur) : null; };
+
+  function rotationCard() {
+    const me = App.state.me, r = rotationState(me, st.date);
+    if (!r) return h('section', { class: 'card rot-empty' },
+      h('div', { class: 'row gap' }, h('span', { class: 'rot-badge' }, '🗓'), h('div', null, h('b', null, 'Workout rotation'),
+        h('div', { class: 'muted small' }, 'Add your workouts in order and the app will tell you what\'s next each day.'))),
+      h('button', { class: 'btn small', onclick: () => App.show('settings') }, 'Set up in ⚙ Settings'));
+    const isToday = st.date === D.today();
+    const dayWord = isToday ? 'Today' : D.fmt(st.date, { weekday: 'long' });
+    const act = kind => () => {
+      const d = st.draft || {}, x = entry(st.date, me) || {};
+      const w = r.cur;
+      const undoDone = !kind && r.acted && r.acted.act === 'done' && (x.workouts || 0) <= 1 && (!x.workoutType || x.workoutType === r.acted.name);
+      const payload = {
+        date: st.date, workouts: undoDone ? 0 : kind === 'done' ? Math.max(1, d.workouts || x.workouts || 0) : (d.workouts != null ? d.workouts : x.workouts || 0),
+        workoutType: undoDone ? '' : kind === 'done' ? (d.workoutType || x.workoutType || w.name) : (d.workoutType != null ? d.workoutType : x.workoutType || ''),
+        steps: d.steps != null ? d.steps : x.steps, weight: d.weight != null ? d.weight : x.weight, note: d.note != null ? d.note : x.note,
+        photos: d.photos || x.photos || [], rot: kind ? { id: w.id, act: kind, name: w.name } : null
+      };
+      App.api('fitSave', { entry: payload }).then(res => {
+        st.entries = st.entries.filter(e => !(e.date === st.date && e.person === me));
+        if (res.entry) st.entries.push(res.entry);
+        reindex(); st.draft = null; render();
+        App.toast(kind === 'done' ? w.name + ' done 💪' : kind === 'skip' ? 'Rest day. Next up: ' + (r.list[(r.index + 1) % r.list.length].name) : 'Undone');
+      }).catch(App.fail);
+    };
+    if (r.acted) {
+      const doneW = r.list.find(w => w.id === r.acted.id) || { name: r.acted.name || 'Workout' };
+      return h('section', { class: 'card rot ' + (r.acted.act === 'done' ? 'done' : 'rest') },
+        h('div', { class: 'rot-head' }, h('span', { class: 'rot-badge' }, r.acted.act === 'done' ? App.icon('check', 20) : '😴'),
+          h('div', { class: 'rot-main' }, h('div', { class: 'rot-kicker' }, dayWord),
+            h('div', { class: 'rot-title' }, r.acted.act === 'done' ? doneW.name + ' — done' : 'Rest day (skipped ' + doneW.name + ')'),
+            r.next ? h('div', { class: 'muted small' }, 'Next up: ', h('b', null, r.next.name)) : null)),
+        h('button', { class: 'btn small ghost', onclick: act(null) }, 'Undo'));
+    }
+    const w = r.cur;
+    return h('section', { class: 'card rot' },
+      h('div', { class: 'rot-head' }, h('span', { class: 'rot-badge num' }, String(r.index + 1)),
+        h('div', { class: 'rot-main' }, h('div', { class: 'rot-kicker' }, dayWord + "'s workout · " + (r.index + 1) + ' of ' + r.list.length),
+          h('div', { class: 'rot-title' }, w.name),
+          r.carried > 0 && r.lastDate ? h('div', { class: 'small ok' }, 'Carried over — nothing logged since ' + D.fmt(r.lastDate, { weekday: 'short', month: 'short', day: 'numeric' })) : null)),
+      w.details ? h('details', { class: 'rot-details' }, h('summary', null, 'Show the workout'), h('div', { class: 'pre small' }, w.details)) : null,
+      h('div', { class: 'row gap' },
+        h('button', { class: 'btn primary', style: { flex: 1 }, onclick: act('done') }, '✓ Done'),
+        h('button', { class: 'btn', style: { flex: 1 }, onclick: act('skip') }, 'Rest day · skip')),
+      h('div', { class: 'hint' }, 'Not done today? Leave it. It carries over to tomorrow.'));
   }
 
   function checkIn() {
@@ -128,7 +195,7 @@
       h('div', { class: 'card-head' }, h('h3', null, 'My check-in'), dateNav),
       h('div', { class: 'ci-grid' },
         h('div', { class: 'ci-row' }, h('div', { class: 'ci-label' }, '🏋️ Workouts'),
-          h('div', { class: 'stepper' }, h('button', { class: 'step-btn', 'aria-label': 'Fewer', onclick: step(-1) }, '−'), count, h('button', { class: 'step-btn', 'aria-label': 'More', onclick: step(1) }, '+'))),
+          h('div', { class: 'stepper' }, h('button', { class: 'step-btn', 'aria-label': 'Fewer', onclick: step(-1) }, App.icon('minus', 20)), count, h('button', { class: 'step-btn', 'aria-label': 'More', onclick: step(1) }, App.icon('plus', 20)))),
         type,
         h('div', { class: 'ci-row' }, h('div', { class: 'ci-label' }, '👟 Steps'), steps),
         h('div', { class: 'ci-row' }, h('div', { class: 'ci-label' }, '⚖️ Weight'), h('div', { class: 'with-unit' }, weight, h('span', { class: 'unit' }, unit))),
@@ -197,6 +264,7 @@
     const isOther = p.id !== App.state.me;
     return h('div', { class: 'score-col', style: { borderTopColor: p.color } },
       h('div', { class: 'score-name' }, h('span', { class: 'dot', style: { background: p.color } }), p.name),
+      isCur && App.fitnessNext(p.id) ? h('div', { class: 'small' }, h('span', { class: 'muted' }, 'Up next: '), h('b', null, App.fitnessNext(p.id).name)) : null,
       h('div', { class: 'stat' }, h('div', { class: 'stat-label' }, '🏋️ Workouts'),
         h('div', { class: 'stat-big' }, s.workouts, h('small', null, goal ? ' / ' + goal : '')),
         h('div', { class: 'progress' }, h('div', { style: { width: pct + '%', background: p.color } })),
@@ -274,7 +342,7 @@
   }
 
   App.register({
-    id: 'fitness', label: 'Fitness', icon: '💪',
+    id: 'fitness', label: 'Fitness', icon: '💪', img: 'icons/fitness.png',
     mount(el) { root = el; st.date = D.today(); st.week = D.weekStart(D.today(), ws()); fill(root, h('div', { class: 'loading' }, 'Loading…')); },
     show() {
       if (st.date > D.today()) st.date = D.today();

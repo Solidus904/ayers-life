@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const App = window.App = window.App || {};
-  App.version = '20261207b';
+  App.version = '20261208';
   App.tabs = [];
   App.state = { settings: null, me: null, today: null };
 
@@ -37,6 +37,27 @@
   }
   App.h = h;
   App.fill = (el, ...kids) => { el.textContent = ''; add(el, kids); return el; };
+  /**
+   * A form field. Only real form controls go inside a <label>: on iPhone Safari, a tap on a button
+   * inside a <label> is forwarded to the label's first button, which made the "Who is it for?" chips stick.
+   */
+  App.field = (label, input, hint) => {
+    const ctl = input && input.nodeType === 1 && /^(INPUT|SELECT|TEXTAREA)$/.test(input.tagName);
+    return h(ctl ? 'label' : 'div', { class: 'field' }, h('span', { class: 'field-label' }, label), input, hint ? h('span', { class: 'hint' }, hint) : null);
+  };
+  /** Small crisp icons drawn as SVG, so they sit dead-center (text "+" glyphs sit low on iPhone). */
+  App.icon = (name, size) => {
+    const paths = { plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5', x: 'M6 6l12 12M18 6L6 18', chev: 'M9 6l6 6-6 6', back: 'M15 6l-6 6 6 6' };
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', size || 22); s.setAttribute('height', size || 22);
+    s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'svg-icon');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', paths[name] || ''); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor');
+    p.setAttribute('stroke-width', name === 'plus' || name === 'minus' ? '2.6' : '2.4'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
+    s.append(p);
+    return s;
+  };
+  App.money = n => '$' + (Number(n) || 0).toFixed(2);
   App.esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
   /* ---------- API (one queue, so quick taps save in order) ---------- */
@@ -281,7 +302,7 @@
     chip.hidden = false; $('gear').hidden = false;
     App.fill($('tabs'), App.tabs.filter(t => t.nav !== false).map(t =>
       h('button', { class: 'tab', 'data-tab': t.id, onclick: () => App.show(t.id) },
-        h('span', { class: 'tab-icon' }, t.icon), h('span', null, t.label), h('span', { class: 'badge', hidden: true }))));
+        h('span', { class: 'tab-icon' }, t.img ? h('img', { src: t.img + '?v=' + App.version, alt: '' }) : t.icon), h('span', null, t.label), h('span', { class: 'badge', hidden: true }))));
     $('tabs').hidden = false;
   }
   App.refreshShell = buildShell;

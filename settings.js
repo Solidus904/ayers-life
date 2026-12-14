@@ -7,7 +7,7 @@
   const REM = [[-1, 'No reminder'], [0, 'At start time'], [10, '10 minutes before'], [30, '30 minutes before'], [60, '1 hour before'], [120, '2 hours before'], [1440, '1 day before']];
   const REM_ALL = [[-1, 'No reminder'], [360, 'Day before, 6 PM'], [720, 'Day before, noon'], [900, 'Day before, 9 AM'], [1800, '2 days before, 6 PM']];
   const opt = (list, val) => list.map(([v, l]) => h('option', { value: String(v), selected: String(v) === String(val) }, l));
-  const field = (label, input, hint) => h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), input, hint ? h('span', { class: 'hint' }, hint) : null);
+  const field = App.field;
   const toggle = (label, checked) => { const i = h('input', { type: 'checkbox', checked }); return { el: h('label', { class: 'switch-row' }, h('span', null, label), i, h('span', { class: 'switch' })), input: i }; };
 
   function render() {
@@ -20,6 +20,20 @@
     const gS = h('input', { class: 'input', type: 'number', inputmode: 'numeric', min: 0, step: 500, value: App.goalAt(me, 'steps', today) ?? '' });
     const gWt = h('input', { class: 'input', type: 'number', inputmode: 'decimal', step: '0.1', placeholder: 'Optional', value: App.goalAt(me, 'weight', today) ?? '' });
     const share = toggle(`Share my weight with ${other.name}`, mine.weightShared);
+
+    // --- My workout rotation ---
+    const rot = JSON.parse(JSON.stringify((s.fitness.rotation || {})[me] || []));
+    const rotBox = h('div', { class: 'rot-edit' });
+    const move = (i, d) => { const j = i + d; if (j < 0 || j >= rot.length) return; [rot[i], rot[j]] = [rot[j], rot[i]]; drawRot(); };
+    const drawRot = () => fill(rotBox, rot.map((w, i) => h('div', { class: 'rot-item' },
+      h('div', { class: 'row gap' }, h('span', { class: 'rot-num' }, i + 1),
+        h('input', { class: 'input', value: w.name, placeholder: 'Workout name (e.g. Leg day)', maxlength: 60, oninput: e => { w.name = e.target.value; } }),
+        h('button', { class: 'icon-btn small', 'aria-label': 'Move up', disabled: i === 0, onclick: () => move(i, -1) }, '↑'),
+        h('button', { class: 'icon-btn small', 'aria-label': 'Move down', disabled: i === rot.length - 1, onclick: () => move(i, 1) }, '↓'),
+        h('button', { class: 'icon-btn small', 'aria-label': 'Remove', onclick: () => { rot.splice(i, 1); drawRot(); } }, '🗑')),
+      h('textarea', { class: 'input', rows: 2, placeholder: 'Exercises, sets and reps (optional)', maxlength: 1500, oninput: e => { w.details = e.target.value; } }, w.details || ''))),
+      h('button', { class: 'btn small ghost', onclick: () => { rot.push({ name: '', details: '' }); drawRot(); } }, '+ Add workout'));
+    drawRot();
 
     // --- People ---
     const peopleBox = h('div');
@@ -61,7 +75,8 @@
           calendar: { reminder: Number(rem.value), allDayReminder: Number(remAll.value) },
           everyone: s.everyone, people: s.people
         },
-        goalsNow: { [me]: { workouts: num(gW, true), steps: num(gS, true), weight: num(gWt) } }
+        goalsNow: { [me]: { workouts: num(gW, true), steps: num(gS, true), weight: num(gWt) } },
+        rotation: { [me]: rot.filter(w => (w.name || '').trim()) }
       };
       save.disabled = true; save.textContent = 'Saving…';
       App.api('settingsSave', payload).then(r => {
@@ -94,6 +109,9 @@
         share.el,
         h('p', { class: 'hint' }, 'A new goal counts from today onward. Past weeks keep the goal they had at the time.'),
         otherGoals),
+      h('section', { class: 'card' }, h('h3', null, 'My workout rotation'),
+        h('p', { class: 'hint' }, 'Workouts in the order you do them. Fitness shows the next one each day. A missed day carries over, and "Rest day · skip" moves on to the next workout. It repeats from the top after the last one.'),
+        rotBox),
       h('section', { class: 'card' }, h('h3', null, 'People'), peopleBox,
         h('div', { class: 'person-card' }, h('div', { class: 'row gap' }, evColor, evName), h('div', { class: 'hint' }, 'Label and color for events that are for everyone'))),
       h('section', { class: 'card' }, h('h3', null, 'Calendar'),

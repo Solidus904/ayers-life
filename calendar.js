@@ -106,7 +106,7 @@
 
     const body = st.view === 'month' ? monthView(today) : listView(today);
     fill(root, strip, bar, body,
-      h('button', { class: 'fab', 'aria-label': 'Add event', onclick: () => editor({ date: st.view === 'month' ? st.sel : today }) }, '+'));
+      h('button', { class: 'fab', 'aria-label': 'Add event', onclick: () => editor({ date: st.view === 'month' ? st.sel : today }) }, App.icon('plus', 28)));
   }
 
   function monthView(today) {
@@ -301,7 +301,7 @@
     if (isNew) setTimeout(() => title.focus(), 300);
   }
 
-  function field(label, input) { return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), input); }
+  const field = App.field;
   function plusMinutes(hm, n) { const [H, M] = hm.split(':').map(Number); const t = Math.min(23 * 60 + 59, H * 60 + M + n); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); }
   function nextHalfHour() { const p = D.nowStamp().slice(11).split(':').map(Number); let t = p[0] * 60 + p[1]; t = Math.min(23 * 60, Math.ceil((t + 1) / 30) * 30); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); }
 
@@ -324,7 +324,7 @@
   }
 
   App.register({
-    id: 'calendar', label: 'Calendar', icon: '📅',
+    id: 'calendar', label: 'Calendar', icon: '📅', img: 'icons/calendar.png',
     mount(el) { root = el; st.month = D.monthStart(D.today()); st.sel = D.today(); fill(root, h('div', { class: 'loading' }, 'Loading…')); },
     show() { if (st.loaded) render(); load(); }
   });
